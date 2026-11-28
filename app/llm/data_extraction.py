@@ -74,6 +74,7 @@ SQL rules:
 - Prefer concise aggregate queries over returning raw rows.
 - Include ORDER BY when comparing grouped results.
 - For player totals, rankings, and comparisons, prefer `nfl_player_weekly`.
+  For team season totals and rankings, prefer `nfl_team_weekly`.
   Use `nfl_plays` for situational splits such as down, distance, quarter, or
   field position, joining on `game_id` and team when both are needed.
 - If you compute player receiving or rushing yards from `nfl_plays`, include

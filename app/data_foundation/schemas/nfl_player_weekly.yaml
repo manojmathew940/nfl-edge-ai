@@ -61,7 +61,7 @@ columns:
     description: Times sacked.
   sack_yards_lost:
     type: integer
-    description: Yards lost on sacks.
+    description: Yards lost on sacks, stored as a negative number.
   passing_air_yards:
     type: integer
     description: Air yards on all pass attempts, completed or not.

@@ -67,6 +67,20 @@ class SqlViewsTest(unittest.TestCase):
             self.player_path,
         )
 
+        self.team_path = self.data_dir / "nfl_team_weekly_2024.parquet"
+        pq.write_table(
+            pa.table(
+                {
+                    "season": [2024, 2024],
+                    "game_id": ["2024_01_ARI_BUF", "2024_01_ARI_BUF"],
+                    "team": ["BUF", "ARI"],
+                    "opponent_team": ["ARI", "BUF"],
+                    "rushing_yards": [120, 80],
+                }
+            ),
+            self.team_path,
+        )
+
     def tearDown(self) -> None:
         self.temp_directory.cleanup()
 
@@ -113,6 +127,21 @@ class SqlViewsTest(unittest.TestCase):
         ).fetchall()
 
         self.assertEqual(rows, [("00-0034857", 1)])
+
+    def test_team_weekly_joins_to_opponent_and_plays(self) -> None:
+        connection = create_analytics_connection(
+            {"plays": self.paths, "team_weekly": [self.team_path]}
+        )
+
+        rows = connection.execute(
+            "SELECT t.team, o.rushing_yards AS rushing_yards_allowed, COUNT(p.play_id) AS plays "
+            "FROM nfl_team_weekly t "
+            "JOIN nfl_team_weekly o ON o.game_id = t.game_id AND o.team = t.opponent_team "
+            "LEFT JOIN nfl_plays p ON p.game_id = t.game_id AND p.posteam = t.team "
+            "GROUP BY ALL ORDER BY t.team"
+        ).fetchall()
+
+        self.assertEqual(rows, [("ARI", 120, 0), ("BUF", 80, 1)])
 
     def test_no_processed_files_raises_clear_error(self) -> None:
         with TemporaryDirectory() as directory:

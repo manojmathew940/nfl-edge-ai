@@ -86,6 +86,15 @@ class DatasetSpec:
         prefix, suffix = self.processed_filename_template.split("{season}")
         return re.compile(rf"^{re.escape(prefix)}(\d{{4}}){re.escape(suffix)}$")
 
+    def processed_seasons(self) -> list[int]:
+        """Seasons with a processed file, read at call time so tests can patch the dir."""
+        pattern = self.processed_file_pattern()
+        return sorted(
+            int(match.group(1))
+            for path in PROCESSED_DATA_DIR.glob("*.parquet")
+            if (match := pattern.match(path.name))
+        )
+
 
 DATASETS: dict[str, DatasetSpec] = {
     "plays": DatasetSpec(
@@ -114,6 +123,19 @@ DATASETS: dict[str, DatasetSpec] = {
         max_download_bytes=50 * 1024 * 1024,
         # Team-level penalty and safety rows have no player_id.
         drop_null_key_rows=True,
+    ),
+    "team_weekly": DatasetSpec(
+        name="team_weekly",
+        view_name="nfl_team_weekly",
+        source_url_template=(
+            f"{NFLVERSE_RELEASE_URL}/stats_team/stats_team_week_{{season}}.parquet"
+        ),
+        raw_filename_template="nfl_team_weekly_{season}_raw.parquet",
+        processed_filename_template="nfl_team_weekly_{season}.parquet",
+        key_columns=("team", "game_id"),
+        schema_path=SCHEMA_DIR / "nfl_team_weekly.yaml",
+        min_season=1999,
+        max_download_bytes=10 * 1024 * 1024,
     ),
 }
 

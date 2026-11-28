@@ -61,9 +61,34 @@
   answer_includes: ["130"]
 
 - id: buf_turnovers_2025
-  question: How many turnovers did the Buffalo Bills offense commit in the 2025 regular season?
-  views: [nfl_plays]
-  answer_includes: ["18"]
+  question: How many turnovers did the Buffalo Bills commit in the 2025 regular season?
+  views: [nfl_team_weekly]
+  answer_includes: ["19"]
+
+- id: team_rushing_2025
+  question: Which team had the most rushing yards in the 2025 regular season?
+  views: [nfl_team_weekly]
+  answer_includes: [[BUF, Buffalo], "2714"]
+
+- id: team_sacks_2025
+  question: Which defense recorded the most sacks in the 2025 regular season?
+  views: [nfl_team_weekly]
+  answer_includes: [[DEN, Denver], "68"]
+
+- id: team_penalties_2025
+  question: Which team was penalized the most times in the 2025 regular season?
+  views: [nfl_team_weekly]
+  answer_includes: [[DAL, Dallas], "133"]
+
+- id: team_takeaways_2025
+  question: Which team had the most takeaways in the 2025 regular season?
+  views: [nfl_team_weekly]
+  answer_includes: [[CHI, Chicago], "33"]
+
+- id: stafford_week5_2026
+  question: How many passing yards did Matthew Stafford have against the Bills in week 5 of the 2026 season?
+  views: [nfl_player_weekly]
+  answer_includes: ["383"]
 
 - id: te_red_zone_targets_2024
   question: Which tight end had the most red zone targets in the 2024 regular season?

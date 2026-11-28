@@ -121,7 +121,35 @@ data/processed/nfl_player_weekly_2024.parquet
 and exposes it as the approved `nfl_player_weekly` view. Source rows without a
 `player_id` (team-level penalties and safeties, about 22 per season) are
 dropped, and cleaning prints how many. The app needs processed files for every
-registered dataset before `/ask` can query either view.
+registered dataset before `/ask` can query any view.
+
+## Weekly Team Data
+
+Download and clean weekly team statistics the same way:
+
+```bash
+python3 -m app.data_foundation.ingestion team_weekly 2020 2021 2022 2023 2024 2025 2026
+python3 -m app.data_foundation.cleaning team_weekly 2020 2021 2022 2023 2024 2025 2026
+```
+
+This writes one row per team per game to
+`data/processed/nfl_team_weekly_<season>.parquet` and exposes it as the
+approved `nfl_team_weekly` view. It covers team totals such as yards,
+turnovers, sacks, penalties, kicking, and punting, but not points; points come
+from `nfl_plays`.
+
+## Refreshing The Current Season
+
+nflverse updates the in-progress season after each game day. Re-run ingestion
+and cleaning for the current season of every dataset, for example after Monday
+night games:
+
+```bash
+for dataset in plays player_weekly team_weekly; do
+  python3 -m app.data_foundation.ingestion $dataset 2026 &&
+    python3 -m app.data_foundation.cleaning $dataset 2026
+done
+```
 
 ## Run The App
 
@@ -242,6 +270,7 @@ curl -X POST http://localhost:8000/ask \
 - [NFL plays data guide](docs/data_schema.md)
 - [NFL plays schema (columns, types, descriptions)](app/data_foundation/schemas/nfl_plays.yaml)
 - [NFL weekly player schema (columns, types, usage notes)](app/data_foundation/schemas/nfl_player_weekly.yaml)
+- [NFL weekly team schema (columns, types, usage notes)](app/data_foundation/schemas/nfl_team_weekly.yaml)
 - [Local LLM and Ollama setup](docs/local_llm_setup.md)
 - [LLM debugging](docs/debugging.md)
 - [Project roadmap](docs/roadmap.md)

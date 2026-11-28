@@ -13,9 +13,14 @@ def render_view_schema_guide(dataset_name: str) -> str:
         f"Approved view: {spec.view_name}",
         f"Description: {schema.get('description', '')}",
         f"Grain: {schema.get('grain', '')}",
-        "",
-        "Columns:",
     ]
+    seasons = spec.processed_seasons()
+    if seasons:
+        lines.append(
+            f"Seasons loaded: {_format_seasons(seasons)}. The latest season may be "
+            "in progress; its weeks so far are in the data."
+        )
+    lines += ["", "Columns:"]
 
     for column_name, metadata in spec.columns.items():
         description = metadata.get("description", "")
@@ -26,6 +31,12 @@ def render_view_schema_guide(dataset_name: str) -> str:
         lines += ["", "Usage notes:"] + [f"- {note}" for note in usage_notes]
 
     return "\n".join(lines).strip()
+
+
+def _format_seasons(seasons: list[int]) -> str:
+    if seasons == list(range(seasons[0], seasons[-1] + 1)):
+        return f"{seasons[0]}-{seasons[-1]}"
+    return ", ".join(str(season) for season in seasons)
 
 
 def render_schema_guides(dataset_names: list[str]) -> str:

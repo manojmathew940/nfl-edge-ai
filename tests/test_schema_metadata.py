@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from app.analytics.schema_metadata import render_schema_guides, render_view_schema_guide
 
@@ -38,6 +41,15 @@ class SchemaMetadataTest(unittest.TestCase):
         self.assertIn(
             "use only play_type IN ('pass', 'run')", render_view_schema_guide("plays")
         )
+
+    def test_guide_lists_loaded_seasons(self) -> None:
+        with TemporaryDirectory() as directory:
+            data_dir = Path(directory)
+            for name in ["nfl_plays_2024.parquet", "nfl_plays_2025.parquet", "nfl_plays_2023_old.parquet"]:
+                (data_dir / name).touch()
+            with patch("app.data_foundation.datasets.PROCESSED_DATA_DIR", data_dir):
+                self.assertIn("Seasons loaded: 2024-2025.", render_view_schema_guide("plays"))
+                self.assertNotIn("Seasons loaded", render_view_schema_guide("player_weekly"))
 
 
 if __name__ == "__main__":

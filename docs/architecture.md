@@ -31,7 +31,7 @@ flowchart TD
     Validator -->|Approved SQL| Executor
 
     Executor -->|Bounded SQL query| DuckDB
-    Parquet -->|nfl_plays and nfl_player_weekly views| DuckDB
+    Parquet -->|nfl_plays, nfl_player_weekly, and nfl_team_weekly views| DuckDB
     DuckDB -->|Columns and result rows| Rows
 
     API -->|Original question| Context

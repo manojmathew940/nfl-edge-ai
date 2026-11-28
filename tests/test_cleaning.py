@@ -17,6 +17,7 @@ from app.data_foundation.plays import add_derived_fields
 
 PLAYS = get_dataset("plays")
 PLAYER_WEEKLY = get_dataset("player_weekly")
+TEAM_WEEKLY = get_dataset("team_weekly")
 
 
 def source_frame(rows: int, spec=PLAYS, **columns: list) -> pd.DataFrame:
@@ -217,6 +218,34 @@ class CleaningTest(unittest.TestCase):
         self.assertEqual(processed["player_id"].tolist(), ["00-0034857"])
         self.assertEqual(str(processed["passing_yards"].dtype), "Int64")
         self.assertEqual(processed["def_sacks"].tolist(), [0.5])
+
+    def test_team_weekly_saves_documented_columns(self) -> None:
+        raw = source_frame(
+            1,
+            TEAM_WEEKLY,
+            team=["BUF"],
+            game_id=["2024_01_ARI_BUF"],
+            rushing_yards=[120.0],
+            fg_long=[None],
+            def_sacks=[2.5],
+        )
+        raw["timeouts"] = [3]  # Undocumented source columns are dropped.
+
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "raw").mkdir()
+            raw.to_parquet(TEAM_WEEKLY.raw_path(2024, root / "raw"), index=False)
+
+            output_path, row_count, _, dropped_rows = save_processed(
+                "team_weekly", 2024, root / "raw", root / "processed"
+            )
+            processed = pd.read_parquet(output_path)
+
+        self.assertEqual((row_count, dropped_rows), (1, 0))
+        self.assertEqual(list(processed.columns), list(TEAM_WEEKLY.columns))
+        self.assertEqual(str(processed["rushing_yards"].dtype), "Int64")
+        self.assertTrue(pd.isna(processed["fg_long"].iloc[0]))
+        self.assertEqual(processed["def_sacks"].tolist(), [2.5])
 
     def test_rejects_duplicate_keys(self) -> None:
         rows = []

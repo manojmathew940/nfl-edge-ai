@@ -1,0 +1,181 @@
+view: nfl_team_weekly
+description: League-wide weekly team statistics built from nflverse stats_team data.
+grain: One row per team per game (team, game_id).
+usage_notes:
+  - Filter season_type explicitly; REG is regular season and POST is postseason.
+  - Stat columns are totals for that team in that game. Offensive columns describe the team's own offense; def_ columns describe what its defense did to the opponent.
+  - Prefer this view for team season totals and rankings (yards, turnovers, sacks, penalties, kicking). Use nfl_plays for situational splits such as down, quarter, or field position, and for EPA per play.
+  - Turnovers committed are passing_interceptions + fumbles_lost_total. Takeaways are def_interceptions + fumble_recovery_opp.
+  - passing_yards is gross; net passing yards are passing_yards + sack_yards_lost because sack_yards_lost is negative.
+  - Points are not in this view; compute them from nfl_plays posteam_score_post or home_score and away_score.
+  - For points or yards allowed, join the row to the opponent's row on game_id and team = opponent_team.
+  - Join to nfl_plays on game_id and team = posteam, and to nfl_player_weekly on game_id and team.
+columns:
+  season:
+    type: integer
+    description: NFL season.
+  week:
+    type: integer
+    description: NFL week number.
+  season_type:
+    type: string
+    description: REG for regular season or POST for postseason.
+  game_id:
+    type: string
+    description: Unique nflverse game identifier; matches game_id in nfl_plays and nfl_player_weekly.
+  team:
+    type: string
+    description: Team abbreviation, such as BUF.
+  opponent_team:
+    type: string
+    description: Opposing team abbreviation in this game.
+  completions:
+    type: integer
+    description: Completed passes.
+  attempts:
+    type: integer
+    description: Pass attempts, excluding sacks.
+  passing_yards:
+    type: integer
+    description: Gross passing yards before sack yardage.
+  passing_tds:
+    type: integer
+    description: Passing touchdowns.
+  passing_interceptions:
+    type: integer
+    description: Interceptions thrown.
+  sacks_suffered:
+    type: integer
+    description: Times the team's quarterbacks were sacked.
+  sack_yards_lost:
+    type: integer
+    description: Yards lost on sacks, stored as a negative number.
+  sack_fumbles_lost:
+    type: integer
+    description: Fumbles lost on sacks.
+  passing_air_yards:
+    type: integer
+    description: Air yards on pass attempts.
+  passing_yards_after_catch:
+    type: integer
+    description: Yards after catch on completions.
+  passing_first_downs:
+    type: integer
+    description: First downs gained by passing.
+  passing_epa:
+    type: float
+    description: Total expected points added on dropbacks.
+  passing_cpoe:
+    type: float
+    description: Completion percentage over expected for the game.
+  passing_2pt_conversions:
+    type: integer
+    description: Successful two-point conversion passes.
+  carries:
+    type: integer
+    description: Rushing attempts.
+  rushing_yards:
+    type: integer
+    description: Rushing yards.
+  rushing_tds:
+    type: integer
+    description: Rushing touchdowns.
+  rushing_fumbles_lost:
+    type: integer
+    description: Fumbles lost on rushing plays.
+  rushing_first_downs:
+    type: integer
+    description: First downs gained by rushing.
+  rushing_epa:
+    type: float
+    description: Total expected points added on rushing plays.
+  rushing_2pt_conversions:
+    type: integer
+    description: Successful two-point conversion runs.
+  receiving_fumbles_lost:
+    type: integer
+    description: Fumbles lost after receptions.
+  special_teams_tds:
+    type: integer
+    description: Special teams touchdowns scored.
+  def_tackles_for_loss:
+    type: integer
+    description: Tackles for loss made by the defense.
+  def_sacks:
+    type: float
+    description: Sacks made by the defense, including half sacks.
+  def_sack_yards:
+    type: float
+    description: Yards the defense's sacks cost the opponent, stored as a positive number.
+  def_qb_hits:
+    type: integer
+    description: Quarterback hits made by the defense.
+  def_interceptions:
+    type: integer
+    description: Interceptions made by the defense.
+  def_pass_defended:
+    type: integer
+    description: Passes defended.
+  def_fumbles_forced:
+    type: integer
+    description: Fumbles forced by the defense.
+  def_tds:
+    type: integer
+    description: Defensive touchdowns scored.
+  def_safeties:
+    type: integer
+    description: Safeties scored by the defense.
+  fumbles_total:
+    type: integer
+    description: Fumbles by the team, on offense or special teams.
+  fumbles_lost_total:
+    type: integer
+    description: Fumbles lost by the team, including special teams.
+  fumble_recovery_opp:
+    type: integer
+    description: Opponent fumbles recovered by the team.
+  penalties:
+    type: integer
+    description: Accepted penalties against the team.
+  penalty_yards:
+    type: integer
+    description: Penalty yards against the team.
+  punt_returns:
+    type: integer
+    description: Punt returns.
+  punt_return_yards:
+    type: integer
+    description: Punt return yards.
+  kickoff_returns:
+    type: integer
+    description: Kickoff returns.
+  kickoff_return_yards:
+    type: integer
+    description: Kickoff return yards.
+  fg_made:
+    type: integer
+    description: Field goals made.
+  fg_att:
+    type: integer
+    description: Field goal attempts.
+  fg_long:
+    type: integer
+    description: Longest made field goal in yards; null when none were made.
+  pat_made:
+    type: integer
+    description: Extra points made.
+  pat_att:
+    type: integer
+    description: Extra point attempts.
+  pt_att:
+    type: integer
+    description: Punts.
+  pt_yards:
+    type: integer
+    description: Gross punting yards.
+  pt_net_yards:
+    type: integer
+    description: Net punting yards after returns and touchbacks.
+  pt_inside_20:
+    type: integer
+    description: Punts downed or returned inside the opponent 20-yard line.

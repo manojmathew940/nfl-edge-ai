@@ -45,7 +45,7 @@ turnovers, explosive plays, and team comparisons.
 This phase enables reliable player rankings and comparisons that cannot be
 answered completely from credited play participants alone.
 
-## Phase 3: Weekly Team Data
+## Phase 3: Weekly Team Data (complete)
 
 - Add nflverse weekly team statistics as `nfl_team_weekly`.
 - Support standardized team rankings and trends without reconstructing every

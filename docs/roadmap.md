@@ -73,6 +73,21 @@ Then split the flow into three calls:
 
 SQL repair is deferred until the basic three-call flow is stable.
 
+## Known Issues
+
+- [ ] **Relative dates ("last week", "last game").** The extractor prompt never
+  states today's date, so "last week" can't be mapped to a season and week. The
+  model sometimes guesses the latest game and sometimes returns
+  `needs_data=false`. Example: "Why did the Chiefs lose to the Bills last
+  week?" (`2026_12_KC_BUF`, Thu 2026-11-26, during a week 12 still in progress)
+  answered once, then was declined. "Last week" is also ambiguous: the last NFL
+  week or the most recent game? Only `nfl_plays` has `game_date`.
+  Fix: add today's date to the extractor prompt, plus a rule that relative times
+  mean the most recent games in the data. Add an eval question for it.
+- [ ] **Top-level UNION is rejected.** `is_select_query` in
+  `app/analytics/sql_validation.py` rejects a top-level UNION, EXCEPT or
+  INTERSECT with the misleading message "SQL must be a SELECT query."
+
 ## Later Data Expansion
 
 Add datasets in response to logged question gaps rather than loading every

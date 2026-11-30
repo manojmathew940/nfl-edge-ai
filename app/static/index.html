@@ -4,89 +4,99 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>NFL AI Analyst</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap">
     <link rel="stylesheet" href="/static/styles.css">
   </head>
   <body>
     <header class="topbar">
       <div class="topbar-inner">
-        <div class="brand">
+        <a class="brand" href="/">
           <span class="brand-mark" aria-hidden="true"></span>
-          <span>NFL AI Analyst</span>
+          <span>NFL <strong>Analyst</strong></span>
+        </a>
+        <div class="settings">
+          <button id="settings-button" class="icon-button" type="button" aria-expanded="false" aria-controls="settings-menu" aria-label="Settings">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
+          </button>
+          <div id="settings-menu" class="settings-menu" hidden>
+            <label class="field">
+              <span>Model</span>
+              <select id="model" name="provider">
+                <option value="openai" selected>OpenAI GPT-5.5</option>
+                <!-- Local model paused until its SQL accuracy is improved. -->
+                <option value="local" disabled>Qwen 2.5 Local (paused)</option>
+              </select>
+            </label>
+            <button id="clear-history" class="text-button" type="button">Clear recent questions</button>
+          </div>
         </div>
-        <span id="provider-status" class="status-pill">OpenAI GPT-5.5</span>
       </div>
     </header>
 
     <main class="shell">
-      <section class="banner" aria-labelledby="app-title">
-        <img src="/static/assets/stadium-header.webp" alt="" aria-hidden="true">
-        <div class="banner-shade"></div>
-        <div class="banner-copy">
-          <p class="eyebrow">League-Wide Football Analysis</p>
-          <h1 id="app-title">NFL AI Analyst</h1>
+      <section class="hero" aria-labelledby="app-title">
+        <p class="eyebrow">Play-by-play, player and team stats since 2020</p>
+        <h1 id="app-title">Ask anything about the NFL</h1>
+
+        <form id="ask-form" class="ask-form">
+          <label class="visually-hidden" for="question">Question</label>
+          <textarea id="question" name="question" rows="1" placeholder="Ask about a player, team or season" required></textarea>
+          <button id="ask-button" class="ask-button" type="submit" aria-label="Ask">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </button>
+        </form>
+        <p class="hint">Press Enter to ask, Shift+Enter for a new line</p>
+
+        <div class="chip-group">
+          <p class="chip-label">Try</p>
+          <div id="examples" class="chips"></div>
+        </div>
+        <div id="recent-group" class="chip-group" hidden>
+          <p class="chip-label">Recent</p>
+          <div id="recent" class="chips"></div>
         </div>
       </section>
 
-      <div class="analysis-grid">
-        <section class="query-panel" aria-labelledby="query-title">
-          <div class="panel-heading">
-            <p class="panel-label">Question</p>
-            <h2 id="query-title">What do you want to understand?</h2>
+      <section id="result" class="result" aria-live="polite" hidden>
+        <div class="result-header">
+          <p id="result-question" class="result-question"></p>
+          <span id="grounding-badge" class="badge"></span>
+        </div>
+
+        <div id="loading" class="loading" hidden>
+          <span class="pulse" aria-hidden="true"></span>
+          <span>Analyzing <span id="elapsed">0.0</span>s</span>
+          <div class="skeleton" aria-hidden="true"><span></span><span></span><span></span></div>
+        </div>
+
+        <div id="error" class="error" role="alert" hidden></div>
+
+        <div id="result-body" hidden>
+          <div class="tabs" role="tablist">
+            <button class="tab" role="tab" type="button" data-tab="answer" aria-selected="true">Answer</button>
+            <button class="tab" role="tab" type="button" data-tab="data" aria-selected="false">Data <span id="row-count" class="count"></span></button>
+            <button class="tab" role="tab" type="button" data-tab="sql" aria-selected="false">SQL</button>
+            <button class="tab" role="tab" type="button" data-tab="raw" aria-selected="false">Raw</button>
           </div>
 
-          <form id="ask-form" class="ask-form">
-            <label class="field">
-              <span>Model</span>
-              <select id="model" name="provider" required>
-                <option value="openai" selected>OpenAI (GPT-5.5)</option>
-                <!-- Local model paused until its SQL accuracy is improved. -->
-                <option value="local" disabled>Qwen 2.5 (Local, paused)</option>
-              </select>
-            </label>
-
-            <label class="field">
-              <span>Ask the analyst</span>
-              <textarea id="question" name="question" rows="6" required>What was Kansas City's EPA on third-and-long in the fourth quarter?</textarea>
-            </label>
-
-            <div class="actions">
-              <button id="ask-button" type="submit">Analyze</button>
-              <p id="loading" class="loading" hidden>Analyzing question...</p>
-            </div>
-          </form>
-
-          <details class="developer-tools">
-            <summary>Developer Tools</summary>
-            <div class="developer-content">
-              <details class="data-panel">
-                <summary>Analytics JSON</summary>
-                <pre id="analytics">{}</pre>
-              </details>
-
-              <details id="debug-panel" class="data-panel" hidden>
-                <summary>LLM Debug Payload</summary>
-                <pre id="debug-payload">{}</pre>
-              </details>
-            </div>
-          </details>
-        </section>
-
-        <section class="answer-panel" aria-labelledby="answer-title">
-          <div class="answer-header">
-            <div>
-              <p class="panel-label">Analysis</p>
-              <h2 id="answer-title">Answer</h2>
-            </div>
-            <span id="grounding-badge" class="grounding-badge neutral">Ready</span>
+          <div class="tab-panel" data-panel="answer">
+            <div id="answer" class="answer"></div>
+            <p id="grounding-detail" class="grounding-detail"></p>
           </div>
-
-          <div id="error" class="message error" role="alert" hidden></div>
-
-          <p id="grounding-detail" class="grounding-detail" hidden></p>
-
-          <div id="answer" class="answer empty">Submit a question to begin an analysis.</div>
-        </section>
-      </div>
+          <div class="tab-panel" data-panel="data" hidden>
+            <div id="data-table" class="table-wrap"></div>
+          </div>
+          <div class="tab-panel" data-panel="sql" hidden>
+            <div class="code-actions"><button id="copy-sql" class="text-button" type="button">Copy</button></div>
+            <pre id="sql" class="code"></pre>
+          </div>
+          <div class="tab-panel" data-panel="raw" hidden>
+            <pre id="raw" class="code"></pre>
+          </div>
+        </div>
+      </section>
     </main>
 
     <script src="/static/app.js"></script>

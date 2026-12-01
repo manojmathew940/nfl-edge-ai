@@ -129,8 +129,9 @@ When implementing analysis logic:
 
 ## What to Avoid
 
-- Do not introduce Docker unless explicitly requested
-- Do not introduce cloud infrastructure (AWS, GCP, etc.) yet
+- Keep hosting to the Docker + AWS Lightsail + Tailscale setup in
+  `docs/deployment.md`; do not add other cloud infrastructure (more AWS
+  services, GCP, etc.) unless explicitly requested
 - Do not refactor large parts of the repo without clear benefit
 - Do not add heavy frameworks or unnecessary dependencies
 - Do not overcomplicate file structure

@@ -73,6 +73,58 @@ Then split the flow into three calls:
 
 SQL repair is deferred until the basic three-call flow is stable.
 
+## Hosting: AWS Lightsail for Family Access (next)
+
+Goal: run the app on an always-on server that family members can reach from
+any network, without exposing it to the public internet. The same server
+should later host other family apps. This uses AWS because there is no spare
+machine at home.
+
+Decisions:
+
+- **Server:** one Lightsail Ubuntu instance on the 2 GB plan ($12/mo, first
+  3 months free). The 1 GB plan ($7/mo) fits this app alone but is tight for
+  more apps. Lightsail has no GPU, so the paused local LLM is not hosted there.
+- **Access:** Tailscale, on the free Personal plan (up to 6 users, unlimited
+  devices). Family devices install Tailscale and open the app at its
+  `*.ts.net` address. No domain, no public HTTP ports.
+- **Apps:** each app runs in Docker, and one Docker Compose file on the server
+  lists them all. Adding an app means adding a Compose entry.
+
+Repo preparation:
+
+- [x] `Dockerfile` for the app. It runs uvicorn without `--reload` and binds
+  to `0.0.0.0`.
+- [x] `compose.yaml` that sets `restart: unless-stopped`, reads `.env` for
+  `OPENAI_API_KEY`, and mounts `data/` as a volume. `data/processed/` and
+  `.env` are gitignored, so they are copied to the server separately or
+  rebuilt there with the ingestion and cleaning commands.
+- [x] Step-by-step setup checklist in [`docs/deployment.md`](deployment.md).
+- [ ] Data refresh on the server during the season, for example a weekly
+  cron job that runs ingestion and cleaning for the current season.
+
+Server setup:
+
+- [ ] Create the instance, install Docker and Tailscale, then start the app
+  with `docker compose up -d`.
+- [ ] Copy the code, `data/processed/` (about 49 MB) and `.env`.
+- [ ] Share the server machine with family (Tailscale machine sharing, not
+  tailnet invites) and test from outside the home network.
+
+Security checklist:
+
+- [ ] MFA on the AWS root account, and an AWS billing alert (for example
+  $20/mo).
+- [ ] Lightsail firewall: close port 80. Restrict port 22 to your own IP, or
+  use Tailscale SSH and close it.
+- [ ] Monthly spending limit on the OpenAI API key.
+- [ ] Keep `NFL_AI_DEBUG_PAYLOAD` off.
+- [ ] Turn on Ubuntu automatic security updates.
+
+Later, if the app goes public: expose it with Tailscale Funnel, or with a
+domain plus Cloudflare Tunnel. First add app-level authentication and rate
+limits, because every question spends OpenAI credits.
+
 ## Known Issues
 
 - [ ] **Relative dates ("last week", "last game").** The extractor prompt never

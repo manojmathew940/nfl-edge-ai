@@ -1,0 +1,10 @@
+services:
+  nfl-edge-ai:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - ./data:/app/data
+    # Bound to localhost only; Tailscale Serve exposes it to the tailnet.
+    ports:
+      - "127.0.0.1:8000:8000"

@@ -272,5 +272,6 @@ curl -X POST http://localhost:8000/ask \
 - [NFL weekly player schema (columns, types, usage notes)](app/data_foundation/schemas/nfl_player_weekly.yaml)
 - [NFL weekly team schema (columns, types, usage notes)](app/data_foundation/schemas/nfl_team_weekly.yaml)
 - [Local LLM and Ollama setup](docs/local_llm_setup.md)
+- [Deployment (AWS Lightsail + Tailscale)](docs/deployment.md)
 - [LLM debugging](docs/debugging.md)
 - [Project roadmap](docs/roadmap.md)

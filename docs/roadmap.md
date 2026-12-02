@@ -82,8 +82,8 @@ machine at home.
 
 Decisions:
 
-- **Server:** one Lightsail Ubuntu instance on the 2 GB plan ($12/mo, first
-  3 months free). The 1 GB plan ($7/mo) fits this app alone but is tight for
+- **Server:** one Lightsail Ubuntu instance on the 2 GB plan ($12/mo; the
+  free months only apply to new customers). The 1 GB plan ($7/mo) fits this app alone but is tight for
   more apps. Lightsail has no GPU, so the paused local LLM is not hosted there.
 - **Access:** Tailscale, on the free Personal plan (up to 6 users, unlimited
   devices). Family devices install Tailscale and open the app at its
@@ -105,21 +105,20 @@ Repo preparation:
 
 Server setup:
 
-- [ ] Create the instance, install Docker and Tailscale, then start the app
+- [x] Create the instance, install Docker and Tailscale, then start the app
   with `docker compose up -d`.
-- [ ] Copy the code, `data/processed/` (about 49 MB) and `.env`.
+- [x] Copy the code, `data/processed/` (about 49 MB) and `.env`.
 - [ ] Share the server machine with family (Tailscale machine sharing, not
   tailnet invites) and test from outside the home network.
 
 Security checklist:
 
-- [ ] MFA on the AWS root account, and an AWS billing alert (for example
-  $20/mo).
-- [ ] Lightsail firewall: close port 80. Restrict port 22 to your own IP, or
-  use Tailscale SSH and close it.
-- [ ] Monthly spending limit on the OpenAI API key.
-- [ ] Keep `NFL_AI_DEBUG_PAYLOAD` off.
-- [ ] Turn on Ubuntu automatic security updates.
+- [ ] MFA on the AWS root account and the Tailscale login.
+- [x] AWS billing alert ($20/mo).
+- [x] Lightsail firewall: ports 80 and 22 closed; SSH goes over Tailscale.
+- [x] Monthly budget on a server-only OpenAI project and key.
+- [x] Keep `NFL_AI_DEBUG_PAYLOAD` off.
+- [x] Ubuntu automatic security updates, with automatic reboots at 04:00 UTC.
 
 Later, if the app goes public: expose it with Tailscale Funnel, or with a
 domain plus Cloudflare Tunnel. First add app-level authentication and rate

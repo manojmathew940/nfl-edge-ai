@@ -12,37 +12,66 @@ devices on the tailnet. See the "Hosting" section of the
   `--reload`.
 - `compose.yaml` starts the app with `restart: unless-stopped`, reads `.env`,
   mounts `./data` at `/app/data`, and publishes port 8000 on `127.0.0.1` only.
+- `tailscale serve` proxies `https://family-apps.<tailnet>.ts.net` (tailnet
+  only) to `127.0.0.1:8000`.
 - `data/processed/` and `.env` are gitignored. Copy them to the server
   separately, or rebuild the data there with the ingestion and cleaning
   commands.
 
-## 1. Secure The AWS Account
+## 1. Secure The Accounts
 
-1. Turn on MFA for the AWS root user (IAM console → Security credentials).
-2. Create a billing alert, for example at $20/month (Billing → Budgets →
-   Create budget → Monthly cost budget).
-3. Set a monthly spending limit on the OpenAI API key's project
-   (platform.openai.com → Settings → Limits).
+1. Turn on MFA for the AWS root user (account name → Security credentials →
+   Assign MFA device).
+2. Create an AWS monthly cost budget, for example $20 (Billing and Cost
+   Management → Budgets). Check that it has email alerts. A budget below the
+   instance price alerts every month and gets ignored.
+3. In the OpenAI platform, create a separate project for the server (for
+   example `nfl-edge-ai-server`), set a monthly budget on it, and create an
+   API key in that project. Use this key only on the server, so it can be
+   capped or revoked without affecting other keys. If billing uses prepaid
+   credits, limit or turn off auto-recharge.
+4. Turn on MFA for the Tailscale login. That account decides which devices can
+   join the tailnet.
 
 ## 2. Create The Lightsail Instance
 
-1. Lightsail console → Create instance.
-2. Platform **Linux/Unix**, blueprint **OS Only → Ubuntu 24.04 LTS**.
-3. Plan: **2 GB RAM** ($12/month, first 3 months free).
-4. Name it, for example `family-apps`, and create it.
-5. Connect with the browser SSH button, or download the default key pair and
-   use `ssh -i <key>.pem ubuntu@<public-ip>`.
+1. Lightsail console → Create instance, in the region closest to the family
+   (for example Virginia, `us-east-1`).
+2. Platform **Linux/Unix**, blueprint **Operating System (OS) only → Ubuntu
+   24.04 LTS** (not an "Apps + OS" blueprint).
+3. Networking **Dual-stack**, not IPv6-only: GitHub does not support IPv6, so
+   `git clone` fails on IPv6-only instances.
+4. Plan: **2 GB RAM** ($12/month). The free months only apply to new
+   customers; check the price shown.
+5. Name it `family-apps` and create it. No launch script, snapshots or static
+   IP are needed.
+6. Connect with the terminal icon on the instance card (browser SSH). To paste
+   into it, use its clipboard box in the bottom-right corner, or SSH from WSL
+   instead with the default key (Account → SSH keys):
+   `ssh -i LightsailDefaultKey-<region>.pem ubuntu@<public-ip>`.
 
-## 3. Install Docker And Tailscale
+Lightsail may show console notices about PHP or Linux CVEs for the blueprint
+type. The OS-only blueprint has no PHP (`php -v` → command not found); the
+Linux notices are covered by the updates in the next step.
+
+## 3. Install Updates, Docker, And Tailscale
 
 On the server:
 
 ```bash
 sudo apt update && sudo apt upgrade -y
+ls /var/run/reboot-required && sudo reboot   # reboot if updates need it
+```
 
+If a "Pending kernel upgrade" or "Which services should be restarted?" screen
+appears during the upgrade, press Enter to accept the defaults.
+
+```bash
 # Docker Engine and the Compose plugin
 curl -fsSL https://get.docker.com | sudo sh
 sudo usermod -aG docker ubuntu   # log out and back in afterward
+docker run --rm hello-world
+docker compose version
 
 # Tailscale, with Tailscale SSH enabled
 curl -fsSL https://tailscale.com/install.sh | sh
@@ -50,14 +79,26 @@ sudo tailscale up --ssh
 ```
 
 `tailscale up` prints a login URL. Open it and sign in with the account that
-owns the tailnet. In the Tailscale admin console (Machines), disable key
-expiry for this server so it does not drop off the tailnet after 180 days.
+owns the tailnet. Different login providers (Google, GitHub, Microsoft) are
+separate tailnets, so use the same one everywhere.
 
-Check both:
+Lightsail names the OS host `ip-172-26-...`, and Tailscale uses that name.
+Rename the machine so the URL and SSH commands below work:
 
 ```bash
-docker compose version
-tailscale status
+sudo tailscale set --hostname=family-apps
+tailscale status   # shows a 100.x.y.z address and family-apps
+```
+
+In the Tailscale admin console → Machines → `family-apps` → `...`, choose
+**Disable key expiry** so the server does not drop off the tailnet after 180
+days.
+
+On your laptop, install Tailscale with the same account and check that
+Tailscale SSH works (no key file needed):
+
+```bash
+ssh ubuntu@family-apps   # or ssh ubuntu@100.x.y.z if the name does not resolve in WSL
 ```
 
 ## 4. Copy The Code, Data, And Secrets
@@ -72,18 +113,19 @@ If the repo is private, add a read-only
 [deploy key](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/managing-deploy-keys)
 for the server and clone over SSH instead.
 
-From your laptop, copy the processed data and `.env`. The server's Tailscale
-hostname works once both machines are on the tailnet:
+From your laptop, copy the processed data over Tailscale:
 
 ```bash
 scp -r data/processed ubuntu@family-apps:~/nfl-edge-ai/data/
-scp .env ubuntu@family-apps:~/nfl-edge-ai/.env
 ```
 
-On the server, lock down `.env`:
+On the server, create `.env` with the server's OpenAI key from step 1, and
+check the data arrived:
 
 ```bash
+nano ~/nfl-edge-ai/.env          # OPENAI_API_KEY=sk-...
 chmod 600 ~/nfl-edge-ai/.env
+ls ~/nfl-edge-ai/data/processed | wc -l   # one file per dataset per season
 ```
 
 `.env` needs only `OPENAI_API_KEY` (and optionally `OPENAI_LLM_MODEL`). Do not
@@ -103,10 +145,13 @@ docker compose exec nfl-edge-ai python -m app.data_foundation.cleaning plays 202
 
 ```bash
 cd ~/nfl-edge-ai
-docker compose up -d --build
-docker compose logs -f          # Ctrl+C to stop following
-curl -I http://127.0.0.1:8000/  # expect HTTP/1.1 200 OK
+docker compose up -d --build    # first build takes a few minutes
+docker compose ps               # container is "Up"
+curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8000/   # 200
 ```
+
+Use a GET request as above. `curl -I` sends HEAD, which the app answers with
+`405 Method Not Allowed` even when it is working.
 
 ## 6. Share It On The Tailnet
 
@@ -115,30 +160,54 @@ sudo tailscale serve --bg 8000
 tailscale serve status
 ```
 
-The first run may ask you to enable HTTPS certificates for the tailnet; follow
-the link it prints. The app is then at
-`https://family-apps.<tailnet-name>.ts.net`. Only devices on the tailnet can
-open it.
+The first run may print "Serve is not enabled on your tailnet" with a link.
+Open it and enable it, or enable **HTTPS Certificates** in the admin console
+→ DNS (MagicDNS must be on), then run the command again. `serve status`
+should show:
+
+```text
+https://family-apps.<tailnet>.ts.net (tailnet only)
+|-- / proxy http://127.0.0.1:8000
+```
+
+Open that URL from a device on the tailnet and ask a question. The first load
+can take 10–30 seconds while Tailscale gets the Let's Encrypt certificate.
+Certificates are published in public Certificate Transparency logs, so the
+machine and tailnet names are publicly visible, though not reachable.
 
 ## 7. Close The Public Ports
 
-In the Lightsail console → instance → Networking → IPv4 firewall:
+In the Lightsail console → instance → **Networking** → **Firewall rules**
+(IPv4 and IPv6 share one table):
 
 1. Delete the **HTTP (80)** rule. Nothing listens there.
-2. Confirm Tailscale SSH works from your laptop: `ssh ubuntu@family-apps`.
-3. Then delete the **SSH (22)** rule, or restrict it to your own IP. Closing it
-   also disables Lightsail's browser SSH button; Tailscale SSH still works.
+2. In a new terminal, confirm Tailscale SSH works: `ssh ubuntu@family-apps`.
+3. Delete the **SSH (22)** rule. This disables Lightsail's browser SSH, and a
+   session over the public IP disconnects.
 
-Repeat for the IPv6 firewall if it is enabled.
+The table is then empty, and nothing on the internet can connect to the
+server. Tailscale keeps working because the server only makes outbound
+connections.
 
-## 8. Turn On Automatic Security Updates
-
-Ubuntu usually ships with this enabled. Confirm it:
+## 8. Turn On Automatic Updates And Reboots
 
 ```bash
 sudo apt install -y unattended-upgrades
-sudo dpkg-reconfigure -plow unattended-upgrades   # answer Yes
+sudo dpkg-reconfigure -plow unattended-upgrades   # answer Yes if asked
+cat /etc/apt/apt.conf.d/20auto-upgrades           # both values "1"
 ```
+
+Some updates, such as the kernel, only apply after a reboot. Let the server
+reboot itself when needed, at 04:00 UTC:
+
+```bash
+echo 'Unattended-Upgrade::Automatic-Reboot "true";
+Unattended-Upgrade::Automatic-Reboot-Time "04:00";' | sudo tee /etc/apt/apt.conf.d/52auto-reboot
+sudo unattended-upgrade --dry-run --debug 2>&1 | tail -5
+```
+
+After a reboot, Docker restarts the app (`restart: unless-stopped`), and
+Tailscale and its Serve setting come back on their own.
 
 ## 9. Share The Server With Family
 
@@ -150,13 +219,11 @@ laptop and other devices stay out of reach.
    create an invite for each person.
 2. Each person installs the Tailscale app, signs in with their own account
    (with MFA turned on), and accepts the invite.
-3. They open `https://family-apps.<tailnet-name>.ts.net`, using your tailnet's
+3. They open `https://family-apps.<tailnet>.ts.net`, using your tailnet's
    name.
 4. Test from a phone on cellular data, off the home Wi-Fi.
 
 To remove someone's access, revoke their share in the same **Share** dialog.
-Protect your own Tailscale login with MFA, because that account controls which
-devices join the tailnet.
 
 ## Updating The App
 
@@ -165,6 +232,9 @@ cd ~/nfl-edge-ai
 git pull
 docker compose up -d --build
 ```
+
+After changing `.env`, run `docker compose up -d --force-recreate`.
+`docker compose restart` does not reload `.env`.
 
 ## Refreshing Data During The Season
 
@@ -180,6 +250,37 @@ Add a weekly cron job on the server (`crontab -e`). This one runs Tuesdays at
 ```
 
 Check `~/nfl-refresh.log` after the first run.
+
+## Temporary Public Demo
+
+To let someone without Tailscale open the app, for example during a meeting,
+turn on Tailscale Funnel. It needs no firewall changes:
+
+```bash
+sudo tailscale funnel --bg 8000
+tailscale funnel status
+```
+
+While Funnel is on, anyone with the URL can use the app and spend OpenAI
+credits, because the app has no login. Turn it off right after:
+
+```bash
+sudo tailscale funnel reset      # also clears the Serve setting
+sudo tailscale serve --bg 8000   # restore tailnet-only access
+tailscale serve status           # (tailnet only)
+```
+
+Sharing your screen from a device on the tailnet avoids making the app public
+at all.
+
+## If Tailscale Stops Working
+
+The Lightsail console does not depend on Tailscale:
+
+1. Reboot the instance from the console. Tailscale starts at boot.
+2. If that does not fix it, add an SSH (22) firewall rule, connect with
+   browser SSH or the default key, run `sudo systemctl restart tailscaled` or
+   `sudo tailscale up --ssh`, then delete the rule again.
 
 ## Adding Another App
 
